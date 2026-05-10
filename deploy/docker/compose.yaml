@@ -1,0 +1,147 @@
+name: kinolist
+
+x-kinolist-app-environment: &kinolist-app-environment
+  DATABASE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-kinolist}"
+  POSTGRES_DB: "${POSTGRES_DB:-kinolist}"
+  POSTGRES_USER: "${POSTGRES_USER:-kinolist}"
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+  RABBITMQ_URI: "amqp://${RABBITMQ_USER:-kinolist}:${RABBITMQ_PASSWORD}@rabbitmq:5672/${RABBITMQ_VHOST:-kinolist}"
+  RABBITMQ_USER: "${RABBITMQ_USER:-kinolist}"
+  RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
+  RABBITMQ_VHOST: "${RABBITMQ_VHOST:-kinolist}"
+  JWT_SECRET: "${JWT_SECRET}"
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${NGINX_HTTP_PORT:-8080}:80"
+    volumes:
+      - ../nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - kinolist
+
+  api:
+    image: "kinolist/api:${KINOLIST_IMAGE_TAG:-local}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_MODULE: api
+    restart: unless-stopped
+    environment:
+      <<: *kinolist-app-environment
+      APP_NAME: api
+      HOST: 0.0.0.0
+      PORT: 8080
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - kinolist
+
+  worker:
+    image: "kinolist/worker:${KINOLIST_IMAGE_TAG:-local}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_MODULE: worker
+    restart: unless-stopped
+    environment:
+      <<: *kinolist-app-environment
+      APP_NAME: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - kinolist
+
+  outbox-processor:
+    image: "kinolist/outbox-processor:${KINOLIST_IMAGE_TAG:-local}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_MODULE: outbox-processor
+    restart: unless-stopped
+    environment:
+      <<: *kinolist-app-environment
+      APP_NAME: outbox-processor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - kinolist
+
+  migrator:
+    image: "kinolist/migrator:${KINOLIST_IMAGE_TAG:-local}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_MODULE: migrator
+    profiles:
+      - migrate
+    restart: "no"
+    environment:
+      <<: *kinolist-app-environment
+      APP_NAME: migrator
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - kinolist
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-kinolist}"
+      POSTGRES_USER: "${POSTGRES_USER:-kinolist}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - kinolist
+
+  rabbitmq:
+    image: rabbitmq:4.2-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-kinolist}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_VHOST:-kinolist}"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - kinolist
+
+networks:
+  kinolist:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

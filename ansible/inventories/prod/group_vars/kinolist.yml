@@ -1,0 +1,20 @@
+kinolist_environment: prod
+kinolist_become: true
+kinolist_manage_docker: true
+kinolist_project_root: /opt/kinolist
+kinolist_repository_root: "{{ inventory_dir }}/../../.."
+kinolist_compose_files:
+  - compose.yaml
+
+kinolist_api_replicas: 2
+kinolist_worker_replicas: 2
+kinolist_outbox_processor_replicas: 1
+
+kinolist_image_tag: prod
+kinolist_nginx_http_port: 80
+
+kinolist_postgres_db: kinolist
+kinolist_postgres_user: kinolist
+
+kinolist_rabbitmq_user: kinolist
+kinolist_rabbitmq_vhost: kinolist

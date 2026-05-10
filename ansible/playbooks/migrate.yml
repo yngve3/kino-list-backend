@@ -1,0 +1,9 @@
+- name: Run Kinolist database migrations
+  hosts: kinolist
+  become: "{{ kinolist_become | default(true) }}"
+  vars:
+    kinolist_compose_run_migrations: true
+    kinolist_compose_start_stack: false
+    kinolist_compose_sync_source: true
+  roles:
+    - kinolist_compose

@@ -1,0 +1,5 @@
+- name: Deploy Kinolist compose stack
+  hosts: kinolist
+  become: "{{ kinolist_become | default(true) }}"
+  roles:
+    - kinolist_compose

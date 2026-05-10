@@ -1,0 +1,28 @@
+kinolist_environment: local
+kinolist_become: false
+kinolist_manage_docker: false
+kinolist_project_root: /tmp/kinolist-deploy
+kinolist_repository_root: "{{ inventory_dir }}/../../.."
+kinolist_compose_files:
+  - compose.yaml
+  - compose.local.yaml
+
+kinolist_api_replicas: 1
+kinolist_worker_replicas: 1
+kinolist_outbox_processor_replicas: 1
+
+kinolist_image_tag: local
+kinolist_nginx_http_port: 8080
+
+kinolist_postgres_db: kinolist
+kinolist_postgres_user: kinolist
+kinolist_postgres_password: local-postgres-password
+kinolist_postgres_host_port: 5432
+
+kinolist_rabbitmq_user: kinolist
+kinolist_rabbitmq_password: local-rabbitmq-password
+kinolist_rabbitmq_vhost: kinolist
+kinolist_rabbitmq_host_port: 5672
+kinolist_rabbitmq_management_host_port: 15672
+
+kinolist_jwt_secret: local-jwt-secret

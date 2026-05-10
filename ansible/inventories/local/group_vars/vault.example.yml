@@ -1,0 +1,4 @@
+vault_postgres_password: local-postgres-password
+vault_rabbitmq_password: local-rabbitmq-password
+vault_jwt_secret: local-jwt-secret
+

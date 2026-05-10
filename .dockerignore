@@ -1,0 +1,13 @@
+.git
+.gradle
+.idea
+.kotlin
+**/build
+**/.gradle
+**/.kotlin
+*.iml
+
+deploy/docker/.env
+ansible/.vault-password
+ansible/**/vault.yml
+

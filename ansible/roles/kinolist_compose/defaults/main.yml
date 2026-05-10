@@ -1,0 +1,10 @@
+kinolist_compose_project_name: kinolist
+kinolist_compose_sync_source: true
+kinolist_compose_run_migrations: false
+kinolist_compose_start_stack: true
+kinolist_compose_build: true
+
+kinolist_deploy_user: "{{ ansible_user | default(ansible_user_id) }}"
+kinolist_remote_src_dir: "{{ kinolist_project_root }}/src"
+kinolist_compose_workdir: "{{ kinolist_remote_src_dir }}/deploy/docker"
+

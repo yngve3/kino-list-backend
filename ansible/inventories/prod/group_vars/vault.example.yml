@@ -1,0 +1,4 @@
+vault_postgres_password: change-me-prod-postgres
+vault_rabbitmq_password: change-me-prod-rabbitmq
+vault_jwt_secret: change-me-prod-jwt-secret
+

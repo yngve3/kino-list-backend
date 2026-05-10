@@ -1,0 +1,100 @@
+- name: Resolve effective secrets
+  ansible.builtin.set_fact:
+    kinolist_effective_postgres_password: "{{ kinolist_postgres_password | default(vault_postgres_password | default('')) }}"
+    kinolist_effective_rabbitmq_password: "{{ kinolist_rabbitmq_password | default(vault_rabbitmq_password | default('')) }}"
+    kinolist_effective_jwt_secret: "{{ kinolist_jwt_secret | default(vault_jwt_secret | default('')) }}"
+
+- name: Validate required deployment variables
+  ansible.builtin.assert:
+    that:
+      - kinolist_project_root is defined
+      - kinolist_repository_root is defined
+      - kinolist_compose_files | length > 0
+      - kinolist_api_replicas | int >= 1
+      - kinolist_worker_replicas | int >= 0
+      - kinolist_outbox_processor_replicas | int >= 0
+      - kinolist_effective_postgres_password | length > 0
+      - kinolist_effective_rabbitmq_password | length > 0
+      - kinolist_effective_jwt_secret | length > 0
+    fail_msg: "Missing required Kinolist deployment variables or vault secrets."
+
+- name: Ensure Kinolist project directory exists
+  ansible.builtin.file:
+    path: "{{ kinolist_project_root }}"
+    state: directory
+    owner: "{{ kinolist_deploy_user }}"
+    group: "{{ kinolist_deploy_user }}"
+    mode: "0755"
+
+- name: Ensure Kinolist source directory exists
+  ansible.builtin.file:
+    path: "{{ kinolist_remote_src_dir }}"
+    state: directory
+    owner: "{{ kinolist_deploy_user }}"
+    group: "{{ kinolist_deploy_user }}"
+    mode: "0755"
+
+- name: Synchronize repository source
+  ansible.posix.synchronize:
+    src: "{{ kinolist_repository_root }}/"
+    dest: "{{ kinolist_remote_src_dir }}/"
+    delete: true
+    rsync_opts:
+      - "--exclude=.git/"
+      - "--exclude=.gradle/"
+      - "--exclude=.idea/"
+      - "--exclude=.kotlin/"
+      - "--exclude=**/build/"
+      - "--exclude=deploy/docker/.env"
+      - "--exclude=ansible/.vault-password"
+      - "--exclude=ansible/**/vault.yml"
+      - "--exclude=*.iml"
+  become: false
+  when: kinolist_compose_sync_source | bool
+
+- name: Render Docker Compose environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ kinolist_compose_workdir }}/.env"
+    owner: "{{ kinolist_deploy_user }}"
+    group: "{{ kinolist_deploy_user }}"
+    mode: "0600"
+
+- name: Validate Docker Compose configuration
+  ansible.builtin.command: >-
+    docker compose
+    --env-file .env
+    -p {{ kinolist_compose_project_name }}
+    {% for compose_file in kinolist_compose_files %}-f {{ compose_file }} {% endfor %}
+    config
+  args:
+    chdir: "{{ kinolist_compose_workdir }}"
+  changed_when: false
+
+- name: Run database migrations
+  ansible.builtin.command: >-
+    docker compose
+    --env-file .env
+    -p {{ kinolist_compose_project_name }}
+    {% for compose_file in kinolist_compose_files %}-f {{ compose_file }} {% endfor %}
+    run --rm migrator
+  args:
+    chdir: "{{ kinolist_compose_workdir }}"
+  when: kinolist_compose_run_migrations | bool
+
+- name: Start Kinolist Docker Compose stack
+  ansible.builtin.command: >-
+    docker compose
+    --env-file .env
+    -p {{ kinolist_compose_project_name }}
+    {% for compose_file in kinolist_compose_files %}-f {{ compose_file }} {% endfor %}
+    up -d
+    {% if kinolist_compose_build | bool %}--build{% endif %}
+    --remove-orphans
+    --scale api={{ kinolist_api_replicas }}
+    --scale worker={{ kinolist_worker_replicas }}
+    --scale outbox-processor={{ kinolist_outbox_processor_replicas }}
+  args:
+    chdir: "{{ kinolist_compose_workdir }}"
+  when: kinolist_compose_start_stack | bool
+

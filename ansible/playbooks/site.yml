@@ -1,0 +1,6 @@
+- name: Provision and deploy Kinolist
+  hosts: kinolist
+  become: "{{ kinolist_become | default(true) }}"
+  roles:
+    - docker
+    - kinolist_compose

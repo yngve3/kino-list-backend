@@ -1,0 +1,10 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+**/build/
+*.iml
+
+deploy/docker/.env
+ansible/.vault-password
+*.retry

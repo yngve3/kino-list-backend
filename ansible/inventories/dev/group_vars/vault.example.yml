@@ -1,0 +1,4 @@
+vault_postgres_password: change-me-dev-postgres
+vault_rabbitmq_password: change-me-dev-rabbitmq
+vault_jwt_secret: change-me-dev-jwt-secret
+
